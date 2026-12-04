@@ -17,13 +17,19 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "BASE_URL", "\"https://pokeapi.uttics.com/api/\"")
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "BASE_URL", "\"https://pokeapi.uttics.com/api/\"")
+        }
         release {
             optimization {
                 enable = false
             }
+            buildConfigField("String", "BASE_URL", "\"https://pokeapi.uttics.com/api/\"")
+            isMinifyEnabled = false
         }
     }
     compileOptions {
@@ -32,6 +38,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
