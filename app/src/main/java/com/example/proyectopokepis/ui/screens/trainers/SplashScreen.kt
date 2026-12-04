@@ -54,7 +54,6 @@ fun SplashScreen(
 @Composable
 private fun SplashContent() {
     val primaryColor = MaterialTheme.colorScheme.primary
-    // Rojo más oscuro para el degradado vertical de la maqueta
     val darkerRed = Color(0xFF8E0000)
 
     Box(
@@ -69,7 +68,7 @@ private fun SplashContent() {
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 24.dp),
     ) {
-        // Contenido central: Círculo blanco + Título + Lema
+        // Contenido central
         Column(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
