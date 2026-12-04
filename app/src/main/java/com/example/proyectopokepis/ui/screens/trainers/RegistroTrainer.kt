@@ -63,11 +63,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.proyectopokepis.ui.navigation.Navigator
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RegistroScreen(modifier: Modifier){
+fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegistered: (  ) -> Unit ){
     var visible by remember { mutableStateOf(false) }
     val regionesEjemplo = listOf("Kanto", "Johto", "Hoenn", "Sinnoh")
 
@@ -95,7 +96,7 @@ fun RegistroScreen(modifier: Modifier){
                         )
                     ),
                     linkInteractionListener = {
-
+                        onBack()
                     }
                 )
             ) {
@@ -109,7 +110,7 @@ fun RegistroScreen(modifier: Modifier){
             TopAppBar(
                 title = { Text("Crear Cuenta") },
                 navigationIcon = {
-                    IconButton(onClick = {}) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Regresar"

@@ -105,14 +105,5 @@ class LoginViewModel(
         _uiState.update { it.copy(isLoggedIn = false) }
     }
 
-    /* Descomentamos cuando tengamos PokeTrainerApp y AppContainer:
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PokeTrainerApp
-                LoginViewModel(app.container.authRepository)
-            }
-        }
-    }
-    */
+
 }
