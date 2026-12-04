@@ -133,6 +133,6 @@ private fun SplashContent() {
 @Composable
 private fun SplashScreenPreview() {
     MaterialTheme {
-        SplashContent()
+        SplashScreen({})
     }
 }
