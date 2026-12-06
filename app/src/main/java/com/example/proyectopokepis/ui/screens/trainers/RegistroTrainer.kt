@@ -1,16 +1,21 @@
 package com.example.proyectopokepis.ui.screens.trainers
 
+import android.view.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
@@ -36,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -63,14 +69,18 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.proyectopokepis.ui.ViewModel.RegisterViewModel
 import com.example.proyectopokepis.ui.navigation.Navigator
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegistered: (  ) -> Unit ){
+fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegistered: () -> Unit, viewModel: RegisterViewModel = viewModel()){
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var visible by remember { mutableStateOf(false) }
-    val regionesEjemplo = listOf("Kanto", "Johto", "Hoenn", "Sinnoh")
+    val regionesEjemplo = listOf("Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Paldea")
 
     val textoAnotado = remember {
         buildAnnotatedString {
@@ -105,117 +115,131 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
         }
     }
 
-    Column(modifier.fillMaxSize().padding(24.dp).background(Color(0xFFFDF6F5))) {
-        Row(modifier.fillMaxWidth()) {
-            TopAppBar(
-                title = { Text("Crear Cuenta") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Regresar"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFFDF6F5),
-                    titleContentColor = Color.Black,
-                    actionIconContentColor = Color.Black
-                )
-            )
-        }
-        Text("Paso Unico Todos los campos son obligatorios", fontSize = 14.sp, textAlign = TextAlign.Start, color = Color.DarkGray)
+    Scaffold(
+        containerColor = Color(0xFFFDF6F6),
+        contentWindowInsets = WindowInsets(0)
+    ) { paddingValues ->
         Column(
-            modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
         ) {
-            CampoFormulario(
-                value = "Nombre",
-                onValueChange = {},
-                label = "Nombre",
-                leadingIcon = Icons.Rounded.Person,
-                errorMessage = "Error"
-            )
-
-            CampoFormulario(
-                value = "Mail",
-                onValueChange = {},
-                label = "Email",
-                leadingIcon = Icons.Rounded.Email,
-                errorMessage = "Error",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-            )
-
-            CampoRegion(
-                regionSeleccionada = "",
-                onRegionChange = { },
-                regiones = regionesEjemplo,
-                errorMessage = "Error"
-            )
-
-            CampoFormulario(
-                value = "",
-                onValueChange = {},
-                label = "Contrasena",
-                leadingIcon = Icons.Rounded.Lock,
-                errorMessage = "Error",
-                helperText = "8 caracteres minimo",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { visible = !visible }) {
-                        Icon(
-                            imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = "Mostrar u ocultar contraseña",
-                            tint = Color(0xFF5A4A45)
-                        )
-                    }
-                }
-            )
-            CampoFormulario(
-                value = "",
-                onValueChange = {},
-                label = "Confirmar contraseña",
-                leadingIcon = Icons.Rounded.Lock,
-                errorMessage = "Error",
-                visualTransformation = PasswordVisualTransformation(),
-                trailingIcon = {
-                    if (false) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "Coincide",
-                            tint = Color(0xFF2E7D32)
-                        )
-                    }
-                }
-            )
-
-        }
-        Column(
-            modifier.fillMaxWidth().padding(top = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Button(
-                onClick = {},
-                modifier.fillMaxWidth().height(54.dp),
-                colors = ButtonColors(
-                    Color(0xFFD62828),
-                    Color.White,
-                    Color(0xFFD62828),
-                    Color(0xFFFDF6F6)
+            Column(modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp)) {
+                TopAppBar(
+                    title = { Text("Crear Cuenta") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Regresar"
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color(0xFFFDF6F5),
+                        titleContentColor = Color.Black,
+                        actionIconContentColor = Color.Black
+                    )
                 )
-            ) {
-                Text("Crear Cuenta", fontSize = 18.sp, fontWeight = FontWeight.Bold )
+                Text("Paso Unico Todos los campos son obligatorios", fontSize = 14.sp, textAlign = TextAlign.Start, color = Color.DarkGray)
             }
-            Text(
-                textoAnotado,
-                textAlign =  TextAlign.Center,
-                modifier = modifier.fillMaxWidth()
+            Column(
+                modifier.fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CampoFormulario(
+                    value = uiState.name,
+                    onValueChange = {viewModel.onNameChange(it)},
+                    label = "Nombre",
+                    leadingIcon = Icons.Rounded.Person,
+                    errorMessage = if ("name" in uiState.email) "Campo incorrecto, checalo" else null
                 )
+
+                CampoFormulario(
+                    value = uiState.email,
+                    onValueChange = {viewModel.onEmailChange(it)},
+                    label = "Email",
+                    leadingIcon = Icons.Rounded.Email,
+                    errorMessage = if ("email" in uiState.email) "Campo incorrecto, checalo" else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                )
+
+                CampoRegion(
+                    regionSeleccionada = uiState.region,
+                    onRegionChange = { viewModel.onRegionChange(it) },
+                    regiones = regionesEjemplo,
+                    errorMessage = if ("region" in uiState.email) "Campo incorrecto, checalo" else null
+                )
+
+                CampoFormulario(
+                    value = uiState.password,
+                    onValueChange = {viewModel.onPasswordChange(it)},
+                    label = "Contrasena",
+                    leadingIcon = Icons.Rounded.Lock,
+                    errorMessage = if ("password" in uiState.email) "Campo incorrecto, checalo" else null,
+                    helperText = "8 caracteres minimo",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { visible = !visible }) {
+                            Icon(
+                                imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Mostrar u ocultar contraseña",
+                                tint = Color(0xFF5A4A45)
+                            )
+                        }
+                    }
+                )
+                CampoFormulario(
+                    value = uiState.password_confirmation,
+                    onValueChange = {viewModel.onPasswordConfirmationChange(it)},
+                    label = "Confirmar contraseña",
+                    leadingIcon = Icons.Rounded.Lock,
+                    errorMessage = if ("password" in uiState.email) "Campo incorrecto, checalo" else null,
+                    visualTransformation = PasswordVisualTransformation(),
+                    trailingIcon = {
+                        if (false) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Coincide",
+                                tint = Color(0xFF2E7D32)
+                            )
+                        }
+                    }
+                )
+
+            }
+            Column(
+                modifier.fillMaxWidth().padding(top = 16.dp, start = 24.dp, end = 24.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(
+                    onClick = {
+                        viewModel.register()
+                        onRegistered() },
+                    modifier.fillMaxWidth().height(54.dp),
+                    colors = ButtonColors(
+                        Color(0xFFD62828),
+                        Color.White,
+                        Color(0xFFD62828),
+                        Color(0xFFFDF6F6)
+                    )
+                ) {
+                    Text(if (!uiState.isRegistered) "Crear Cuenta" else "Creando Cuenta...", fontSize = 18.sp, fontWeight = FontWeight.Bold )
+                }
+                Text(
+                    textoAnotado,
+                    textAlign =  TextAlign.Center,
+                    modifier = modifier.fillMaxWidth()
+                )
+            }
         }
     }
+
 }
 
 

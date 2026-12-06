@@ -11,21 +11,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.proyectopokepis.di.PokeTrainerApp
+import com.example.proyectopokepis.ui.navigation.PokeTrainerNavigation
 import com.example.proyectopokepis.ui.theme.ProyectoPokePisTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val container = (application as PokeTrainerApp).container
         setContent {
-            ProyectoPokePisTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-            }
+            ProyectoPokePisTheme { PokeTrainerNavigation(container) }
         }
     }
 }

@@ -58,6 +58,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.proyectopokepis.ui.Model.LoginUiState
 import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
 
@@ -160,10 +161,10 @@ private fun LoginContent(
                     // Campo Email
                     OutlinedTextField(
                         value = state.email,
-                        onValueChange = onEmailChange,
+                        onValueChange = {onEmailChange(it)},
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Email") },
-                        placeholder = { Text("ash@example.com") },
+                        placeholder = { Text("ash@example.com")},
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Email,
@@ -171,9 +172,9 @@ private fun LoginContent(
                             )
                         },
                         isError = emailError != null,
-                        supportingText = emailError?.let { error ->
-                            { Text(text = error) }
-                        },
+                        supportingText = if (emailError !=  null)
+                        { { Text(emailError) } }
+                        else null,
                         singleLine = true,
                         enabled = !state.isLoading,
                         shape = RoundedCornerShape(4.dp),
@@ -191,7 +192,7 @@ private fun LoginContent(
                     // Campo Contraseña (reutilizable)
                     PasswordField(
                         value = state.password,
-                        onValueChange = onPasswordChange,
+                        onValueChange = {onPasswordChange(it)},
                         label = "Contraseña",
                         errorMessage = passwordError,
                         enabled = !state.isLoading,
@@ -337,16 +338,6 @@ fun PasswordField(
 @Composable
 private fun LoginScreenPreview() {
     MaterialTheme {
-        LoginContent(
-            state = LoginUiState(
-                email = "ash@example.com",
-                password = "password123",
-                errorMessage = "Las credenciales proporcionadas son incorrectas.",
-            ),
-            onEmailChange = {},
-            onPasswordChange = {},
-            onLoginClick = {},
-            onRegisterClick = {},
-        )
+
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation.Navigator
 import androidx.navigation3.runtime.entryProvider
@@ -19,7 +20,9 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.proyectopokepis.di.AppContainer
-import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
+import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
+import com.example.proyectopokepis.ui.ViewModel.RegisterViewModel
+//import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
 import com.example.proyectopokepis.ui.screens.trainers.LoginScreen
 import com.example.proyectopokepis.ui.screens.trainers.RegistroScreen
 import com.example.proyectopokepis.ui.screens.trainers.SplashScreen
@@ -57,14 +60,26 @@ fun PokeTrainerNavigation(container: AppContainer) {
                     SplashScreen(onResult = { logged -> navigator.replaceAll(if (logged) MyPokemon else Login) })
                 }
                 entry<Login> {
+                    val loginVM: LoginViewModel = viewModel() {
+                        LoginViewModel(container.authRepository)
+                    }
                     LoginScreen(
                         onLoggedIn = { navigator.replaceAll(MyPokemon) },
                         onRegisterClick = { navigator.navigate(Register) },
+                        viewModel = loginVM
                     )
                 }
                 entry<Register> {
-                    RegistroScreen(onBack = { navigator.goBack() }, onRegistered = { navigator.replaceAll(MyPokemon) })
+                    val regiterVM: RegisterViewModel = viewModel() {
+                        RegisterViewModel(container.authRepository)
+                    }
+                    RegistroScreen(
+                        onBack = { navigator.goBack() },
+                        onRegistered = { navigator.replaceAll(MyPokemon) },
+                        viewModel = regiterVM
+                        )
                 }
+                /*
                 entry<MyPokemon> {
                     PokemonListScreen(
                         onPokemonClick = { id -> navigator.navigate(PokemonDetail(id)) },
@@ -103,6 +118,8 @@ fun PokeTrainerNavigation(container: AppContainer) {
                 entry<Profile> {
                     ProfileScreen(onSessionClosed = { navigator.replaceAll(Login) })
                 }
+
+                 */
             },
         )
     }

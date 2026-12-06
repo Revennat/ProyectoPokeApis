@@ -3,6 +3,8 @@ package com.example.proyectopokepis.ui.ViewModel
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.proyectopokepis.data.ApiResult
+import com.example.proyectopokepis.data.repository.AuthRepository
 import com.example.proyectopokepis.ui.Model.LoginUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,11 +15,7 @@ import kotlinx.coroutines.launch
 
 class LoginViewModel(
     // Cuando tengamos AuthRepository, reemplazar este lambda o poner AuthRepository directo:
-    // private val authRepository: AuthRepository
-    private val onAuthenticate: suspend (email: String, password: String) -> Result<Unit> = { _, _ ->
-        delay(800) // Simulacion temporal de mientras jejeje
-        Result.success(Unit)
-    }
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -70,7 +68,7 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, fieldErrors = emptyMap()) }
 
-            /* --- CUANDO CONECTEMOS RETROFIT / AuthRepository, USA ESTO: ---
+
             when (val result = authRepository.login(trimmedEmail, current.password)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, isLoggedIn = true)
@@ -84,20 +82,6 @@ class LoginViewModel(
                     )
                 }
             }
-            ---------------------------------------------------------------- */
-
-            onAuthenticate(trimmedEmail, current.password)
-                .onSuccess {
-                    _uiState.update { it.copy(isLoading = false, isLoggedIn = true) }
-                }
-                .onFailure { throwable ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = throwable.message ?: "Las credenciales proporcionadas son incorrectas."
-                        )
-                    }
-                }
         }
     }
 

@@ -8,7 +8,8 @@ data class RegistrerUiState (
     val region: String = "",
     val password: String = "",
     val password_confirmation: String = "",
-    val isLoading: () -> String,
-    val isRegistered: () -> String
-){
-}
+    val errorMesage: String? = null,
+    val fieldErrors: Map<String, String> = emptyMap(),
+    val isLoading: Boolean = false,
+    val isRegistered: Boolean = false
+)
