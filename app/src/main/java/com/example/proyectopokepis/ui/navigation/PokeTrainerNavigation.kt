@@ -21,9 +21,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.proyectopokepis.di.AppContainer
 import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
-import com.example.proyectopokepis.ui.ViewModel.PokemonListViewModel
 import com.example.proyectopokepis.ui.ViewModel.RegisterViewModel
-import com.example.proyectopokepis.ui.screens.Entrenadores.PokemonListScreen
 //import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
 import com.example.proyectopokepis.ui.screens.trainers.LoginScreen
 import com.example.proyectopokepis.ui.screens.trainers.RegistroScreen
@@ -81,18 +79,13 @@ fun PokeTrainerNavigation(container: AppContainer) {
                         viewModel = regiterVM
                         )
                 }
-
+/*
                 entry<MyPokemon> {
-                    val listVM: PokemonListViewModel = viewModel {
-                        PokemonListViewModel(container.pokemonRepository)
-                    }
                     PokemonListScreen(
                         onPokemonClick = { id -> navigator.navigate(PokemonDetail(id)) },
                         onAddClick = { navigator.navigate(CreatePokemon) },
-                        viewModel = listVM,
                     )
                 }
-/*
                 entry<CreatePokemon> {
                     PokemonFormScreen(
                         pokemonId = null,
@@ -112,8 +105,17 @@ fun PokeTrainerNavigation(container: AppContainer) {
                     PokemonFormScreen(pokemonId = key.id, onBack = { navigator.goBack() }, onSaved = { navigator.goBack() })
                 }
                 entry<Trainers> {
-                    TrainerListScreen(onTrainerClick = { id -> navigator.navigate(TrainerDetail(id)) })
-                }
+                    val trainersVM: TrainerListViewModel = viewModel {
+                        TrainerListViewModel(
+                            repository = container.trainerRepository,
+                            tokenManager = container.tokenManager,
+                        )
+                    }
+                    TrainerListScreen(
+                        onTrainerClick = { id -> navigator.navigate(TrainerDetail(id)) },
+                        viewModel = trainersVM,
+                    )
+                   }
                 entry<TrainerDetail> { key ->
                     TrainerDetailScreen(
                         id = key.id,
