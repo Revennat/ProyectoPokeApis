@@ -22,17 +22,20 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.proyectopokepis.di.AppContainer
 import com.example.proyectopokepis.ui.ViewModel.DetalleTrainerViewModel
 import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
+import com.example.proyectopokepis.ui.ViewModel.PokemonFormViewModel
 import com.example.proyectopokepis.ui.ViewModel.ProfileViewModel
 import com.example.proyectopokepis.ui.ViewModel.RegisterViewModel
 import com.example.proyectopokepis.ui.ViewModel.TrainersListViewModel
 import com.example.proyectopokepis.ui.screens.Entrenadores.ProfileScreen
 import com.example.proyectopokepis.ui.screens.Entrenadores.TrainerDetailScreen
 import com.example.proyectopokepis.ui.screens.Entrenadores.TrainerListScreen
+import com.example.proyectopokepis.ui.screens.pokemon.PokemonFormScreen
 import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
 //import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
 import com.example.proyectopokepis.ui.screens.trainers.LoginScreen
 import com.example.proyectopokepis.ui.screens.trainers.RegistroScreen
 import com.example.proyectopokepis.ui.screens.trainers.SplashScreen
+import com.example.proyectopokepis.ui.screens.pokemon.PokemonDetailScreen
 
 @Composable
 fun PokeTrainerNavigation(container: AppContainer) {
@@ -92,15 +95,20 @@ fun PokeTrainerNavigation(container: AppContainer) {
                         onAddClick = { navigator.navigate(CreatePokemon) },
                     )
                 }
-                /*
+
                 entry<CreatePokemon> {
+                    val PokeForm: PokemonFormViewModel = viewModel() {
+                        PokemonFormViewModel(null,container.pokemonRepository)
+                    }
                     PokemonFormScreen(
                         pokemonId = null,
                         onBack = { navigator.goBack() },
                         onSaved = { id -> navigator.replaceTop(PokemonDetail(id)) },
+                        viewModel = PokeForm,
                     )
-                }
+                }/*
                 entry<PokemonDetail> { key ->
+                    val PokemonDetail
                     PokemonDetailScreen(
                         id = key.id,
                         onBack = { navigator.goBack() },
@@ -111,9 +119,7 @@ fun PokeTrainerNavigation(container: AppContainer) {
                 entry<EditPokemon> { key ->
                     PokemonFormScreen(pokemonId = key.id, onBack = { navigator.goBack() }, onSaved = { navigator.goBack() })
                 }
-
-                 */
-
+                */
                 entry<Trainers> {
                     val trainersVM: TrainersListViewModel = viewModel {
                         TrainersListViewModel(
