@@ -24,6 +24,10 @@ import com.example.proyectopokepis.ui.ViewModel.DetalleTrainerViewModel
 import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
 import com.example.proyectopokepis.ui.ViewModel.ProfileViewModel
 import com.example.proyectopokepis.ui.ViewModel.RegisterViewModel
+import com.example.proyectopokepis.ui.ViewModel.TrainersListViewModel
+import com.example.proyectopokepis.ui.screens.Entrenadores.ProfileScreen
+import com.example.proyectopokepis.ui.screens.Entrenadores.TrainerDetailScreen
+import com.example.proyectopokepis.ui.screens.Entrenadores.TrainerListScreen
 import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
 //import com.example.proyectopokepis.ui.screens.pokemon.PokemonListScreen
 import com.example.proyectopokepis.ui.screens.trainers.LoginScreen
@@ -107,22 +111,55 @@ fun PokeTrainerNavigation(container: AppContainer) {
                 entry<EditPokemon> { key ->
                     PokemonFormScreen(pokemonId = key.id, onBack = { navigator.goBack() }, onSaved = { navigator.goBack() })
                 }
-                entry<Trainers> {
-                    TrainerListScreen(onTrainerClick = { id -> navigator.navigate(TrainerDetail(id)) })
-                }
-                entry<TrainerDetail> { key ->
-                    TrainerDetailScreen(
-                        id = key.id,
-                        onBack = { navigator.goBack() },
-                        onPokemonClick = { id -> navigator.navigate(PokemonDetail(id)) },
-                        onEditProfile = { navigator.switchTab(TopLevelDestination.PROFILE) },
-                    )
-                }
-                entry<Profile> {
-                    ProfileScreen(onSessionClosed = { navigator.replaceAll(Login) })
-                }
 
                  */
+
+                entry<Trainers> {
+                    val trainersVM: TrainersListViewModel = viewModel {
+                        TrainersListViewModel(
+                            repository = container.trainerRepository,
+                            tokenManager = container.tokenManager,
+                        )
+                    }
+                    TrainerListScreen(
+                        onTrainerClick = { id -> navigator.navigate(TrainerDetail(id)) },
+                        viewModel = trainersVM,
+                    )
+                }
+
+                entry<TrainerDetail> { key ->
+                    val detailVM: DetalleTrainerViewModel = viewModel(key = "trainer_${key.id}") {
+                        DetalleTrainerViewModel(
+                            trainerId = key.id,
+                            repository = container.trainerRepository,
+                            tokenManager = container.tokenManager,
+                        )
+                    }
+                    TrainerDetailScreen(
+                        id = key.id,
+                    onBack = { navigator.goBack() },
+                        onPokemonClick = { pokemonId -> navigator.navigate(PokemonDetail(pokemonId)) },
+                        onEditProfile = { navigator.switchTab(TopLevelDestination.PROFILE) },
+                        viewModel = detailVM,
+                    )
+                }
+
+
+                entry<Profile> {
+                    val profileVM: ProfileViewModel = viewModel {
+                        ProfileViewModel(
+                            trainerRepository = container.trainerRepository,
+                            authRepository = container.authRepository,
+                            tokenManager = container.tokenManager,
+                        )
+                    }
+                    ProfileScreen(
+                        onSessionClosed = { navigator.replaceAll(Login) },
+                        viewModel = profileVM,
+                    )
+                }
+
+
             },
         )
     }
