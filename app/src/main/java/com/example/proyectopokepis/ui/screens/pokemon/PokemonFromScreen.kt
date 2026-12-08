@@ -171,17 +171,6 @@ private fun FormularioPokemon(
                     keyboardActions = KeyboardActions(onNext = { foco.moveFocus(FocusDirection.Next) }),
                 )
                 Spacer(Modifier.height(12.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                    color = colores.secondaryContainer, contentColor = colores.onSecondaryContainer,
-                ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Si existe en PokéAPI, el tipo y la imagen se completan solos.",
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
 
                 Spacer(Modifier.height(12.dp))
                 val errorTipo = estado.fieldErrors["tipo"]

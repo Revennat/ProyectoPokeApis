@@ -67,10 +67,14 @@ class PokemonListViewModel(private val repository: PokemonRepository) : ViewMode
     }
 
     companion object {
-        val Factory = viewModelFactory {
+        fun factory(id: Int): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PokeTrainerApp
-                PokemonListViewModel(app.container.pokemonRepository)
+                PokemonDetailViewModel(
+                    id = id,
+                    repository = app.container.pokemonRepository,
+                    tokenManager = app.container.tokenManager,
+                )
             }
         }
     }

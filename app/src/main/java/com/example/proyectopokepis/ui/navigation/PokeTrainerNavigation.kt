@@ -23,6 +23,7 @@ import com.example.proyectopokepis.di.AppContainer
 import com.example.proyectopokepis.ui.ViewModel.DetalleTrainerViewModel
 import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
 import com.example.proyectopokepis.ui.ViewModel.PokemonFormViewModel
+import com.example.proyectopokepis.ui.ViewModel.PokemonListViewModel
 import com.example.proyectopokepis.ui.ViewModel.ProfileViewModel
 import com.example.proyectopokepis.ui.ViewModel.RegisterViewModel
 import com.example.proyectopokepis.ui.ViewModel.TrainersListViewModel
@@ -90,9 +91,13 @@ fun PokeTrainerNavigation(container: AppContainer) {
                         )
                 }
                 entry<MyPokemon> {
+                    val pokeList: PokemonListViewModel = viewModel() {
+                        PokemonListViewModel(container.pokemonRepository)
+                    }
                     PokemonListScreen(
                         onPokemonClick = { id -> navigator.navigate(PokemonDetail(id)) },
                         onAddClick = { navigator.navigate(CreatePokemon) },
+                        viewModel= pokeList
                     )
                 }
 
@@ -106,20 +111,20 @@ fun PokeTrainerNavigation(container: AppContainer) {
                         onSaved = { id -> navigator.replaceTop(PokemonDetail(id)) },
                         viewModel = PokeForm,
                     )
-                }/*
+                }
                 entry<PokemonDetail> { key ->
-                    val PokemonDetail
                     PokemonDetailScreen(
                         id = key.id,
                         onBack = { navigator.goBack() },
                         onEdit = { navigator.navigate(EditPokemon(key.id)) },
                         onTrainerClick = { trainerId -> navigator.navigate(TrainerDetail(trainerId)) },
                     )
-                }
+                }/*
                 entry<EditPokemon> { key ->
                     PokemonFormScreen(pokemonId = key.id, onBack = { navigator.goBack() }, onSaved = { navigator.goBack() })
                 }
                 */
+
                 entry<Trainers> {
                     val trainersVM: TrainersListViewModel = viewModel {
                         TrainersListViewModel(

@@ -69,8 +69,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.proyectopokepis.data.remote.PokeApiService
 import com.example.proyectopokepis.data.remote.dto.PokemonDto
+import com.example.proyectopokepis.data.repository.PokemonRepository
+import com.example.proyectopokepis.ui.Components.PokemonSprite
 import com.example.proyectopokepis.ui.UiState
+import com.example.proyectopokepis.ui.ViewModel.PokemonFormViewModel
 import com.example.proyectopokepis.ui.ViewModel.PokemonListViewModel
 import kotlin.math.roundToInt
 
@@ -85,7 +89,7 @@ private fun etiquetaTipo(tipo: String): String = when (tipo.trim().lowercase()) 
 fun PokemonListScreen(
     onPokemonClick: (Int) -> Unit,
     onAddClick: () -> Unit,
-    viewModel: PokemonListViewModel = viewModel(factory = PokemonListViewModel.Factory),
+    viewModel: PokemonListViewModel,
     onLiberar: ((Int) -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -209,7 +213,28 @@ fun PokemonCard(pokemon: PokemonDto, onClick: () -> Unit, modifier: Modifier = M
             Box(
                 Modifier.size(76.dp).background(fondoIcono, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
-            ) { Pokebola(desconocido = tipos.none { it in listOf("Planta", "Veneno", "Eléctrico") }) }
+            ) { if (pokemon.sprite_url.isNullOrBlank()) Pokebola(desconocido = tipos.none {
+                it.lowercase() in listOf(
+                    "normal",
+                    "fire",
+                    "water",
+                    "electric",
+                    "grass",
+                    "ice",
+                    "fighting",
+                    "poison",
+                    "ground",
+                    "flying",
+                    "psychic",
+                    "bug",
+                    "rock",
+                    "ghost",
+                    "dragon",
+                    "dark",
+                    "steel",
+                    "fairy"
+                )
+            } ) else PokemonSprite(pokemon.sprite_url, contentDescription = null, size = 100.dp) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,12 +245,34 @@ fun PokemonCard(pokemon: PokemonDto, onClick: () -> Unit, modifier: Modifier = M
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (tipo in tipos) {
-                        when (tipo) {
-                            "Planta" -> Etiqueta(tipo, Color(0xFF48802B), Color.White)
-                            "Veneno" -> Etiqueta(tipo, Color(0xFF963F99), Color.White)
-                            "Eléctrico" -> Etiqueta(tipo, Color(0xFFFFD32F), Color(0xFF322800))
-                            else -> Etiqueta(tipo, Color(0xFF686868), Color.White)
+                        val typeKey = tipo.lowercase()
+                        val (fondo, tinta) = when (typeKey) {
+                            "normal" -> Color(0xFFA8A77A) to Color(0xFF1A1A1A)
+                            "fire" -> Color(0xFFEE8130) to Color.White
+                            "water" -> Color(0xFF6390F0) to Color.White
+                            "electric" -> Color(0xFFFFD32F) to Color(0xFF322800)
+                            "grass" -> Color(0xFF48802B) to Color.White
+                            "ice" -> Color(0xFF96D9D6) to Color(0xFF1A1A1A)
+                            "fighting" -> Color(0xFFC22E28) to Color.White
+                            "poison", "venom" -> Color(0xFF963F99) to Color.White
+                            "ground" -> Color(0xFFE2BF65) to Color(0xFF1A1A1A)
+                            "flying" -> Color(0xFFA98FF3) to Color(0xFF1A1A1A)
+                            "psychic" -> Color(0xFFF95587) to Color.White
+                            "bug" -> Color(0xFFA6B91A) to Color(0xFF1A1A1A)
+                            "rock" -> Color(0xFFB6A136) to Color(0xFF1A1A1A)
+                            "ghost" -> Color(0xFF735797) to Color.White
+                            "dragon" -> Color(0xFF6F35FC) to Color.White
+                            "dark" -> Color(0xFF705746) to Color.White
+                            "steel" -> Color(0xFFB7B7CE) to Color(0xFF1A1A1A)
+                            "fairy" -> Color(0xFFD685AD) to Color(0xFF1A1A1A)
+                            else -> Color(0xFF686868) to Color.White
                         }
+
+                        Etiqueta(
+                            texto = tipo,
+                            fondo = fondo,
+                            tinta = tinta
+                        )
                     }
                 }
                 // En esta práctica, nivel 12 llena el 12 % de la barra.
