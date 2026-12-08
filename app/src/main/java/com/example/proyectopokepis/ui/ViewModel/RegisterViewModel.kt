@@ -1,5 +1,6 @@
 package com.example.proyectopokepis.ui.ViewModel
 
+import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.internal.format
 import java.io.IOException
 
 class RegisterViewModel (
@@ -71,6 +73,54 @@ class RegisterViewModel (
 
         if (form.isLoading || form.isRegistered) return
 
+        if (form.name.isBlank() && form.name.length < 3){
+            _uiState.update {
+                it.copy(fieldErrors = it.fieldErrors + (
+                        "name" to "Introduce un nombre con minimo 3 carateres"
+                        )
+                )
+            }
+            return
+        }
+
+
+        val email = form.email.trim()
+
+        val errorEmail = when {
+            email.isEmpty() -> "Escribe tu correo electrónico"
+            !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> "Introduce un correo válido"
+            else -> null
+        }
+
+        if (errorEmail != null) {
+            _uiState.update { actual ->
+                actual.copy(
+                    fieldErrors = actual.fieldErrors + ("email" to errorEmail)
+                )
+            }
+            return
+        }
+
+        if (form.region.isBlank()){
+            _uiState.update {
+                it.copy(fieldErrors = it.fieldErrors + (
+                        "region" to "Introduce una region"
+                        )
+                )
+            }
+            return
+        }
+
+        if (form.password.length < 8) {
+            _uiState.update {
+                it.copy(fieldErrors = it.fieldErrors + (
+                         "password" to "Introduce una contraseña de 8 caracteres minimo"
+                        )
+                )
+            }
+            return
+        }
+
         if (form.password != form.password_confirmation) {
             _uiState.update {
                 it.copy(
@@ -82,8 +132,6 @@ class RegisterViewModel (
             }
             return
         }
-
-
 
         _uiState.update {
             it.copy(isLoading = true, errorMesage = null, fieldErrors = emptyMap())
@@ -110,8 +158,20 @@ class RegisterViewModel (
                         }
                     }
                     is ApiResult.Error -> {
-                        _uiState.update {
-                            it.copy(errorMesage = "No se pudo completar el registro")
+                        val errores = buildMap<String, String> {
+                            for ((campo, mensajes) in respuesta.fieldErrors) {
+                                val mensaje = mensajes.firstOrNull { it.isNotBlank() }
+                                if (mensaje != null) {
+                                    put(campo, mensaje)
+                                }
+                            }
+                        }
+
+                        _uiState.update { actual ->
+                            actual.copy(
+                                fieldErrors = errores,
+                                errorMesage = if (errores.isEmpty()) respuesta.message else null
+                            )
                         }
                     }
                 }

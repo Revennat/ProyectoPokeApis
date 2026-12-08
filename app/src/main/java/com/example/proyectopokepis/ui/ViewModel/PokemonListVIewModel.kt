@@ -1,4 +1,4 @@
-package com.example.proyectopokepis.ui.screens.pokemon
+package com.example.proyectopokepis.ui.ViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider

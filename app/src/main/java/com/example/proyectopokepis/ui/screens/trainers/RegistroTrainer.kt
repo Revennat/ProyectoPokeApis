@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,12 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var visible by remember { mutableStateOf(false) }
     val regionesEjemplo = listOf("Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Paldea")
+
+    LaunchedEffect(uiState.isRegistered) {
+        if (uiState.isRegistered){
+            onRegistered()
+        }
+    }
 
     val textoAnotado = remember {
         buildAnnotatedString {
@@ -155,7 +162,7 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                     onValueChange = {viewModel.onNameChange(it)},
                     label = "Nombre",
                     leadingIcon = Icons.Rounded.Person,
-                    errorMessage = if ("name" in uiState.email) "Campo incorrecto, checalo" else null
+                    errorMessage = uiState.fieldErrors["name"]
                 )
 
                 CampoFormulario(
@@ -163,7 +170,7 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                     onValueChange = {viewModel.onEmailChange(it)},
                     label = "Email",
                     leadingIcon = Icons.Rounded.Email,
-                    errorMessage = if ("email" in uiState.email) "Campo incorrecto, checalo" else null,
+                    errorMessage = uiState.fieldErrors["email"],
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                 )
 
@@ -171,7 +178,7 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                     regionSeleccionada = uiState.region,
                     onRegionChange = { viewModel.onRegionChange(it) },
                     regiones = regionesEjemplo,
-                    errorMessage = if ("region" in uiState.email) "Campo incorrecto, checalo" else null
+                    errorMessage = uiState.fieldErrors["region"]
                 )
 
                 CampoFormulario(
@@ -179,7 +186,7 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                     onValueChange = {viewModel.onPasswordChange(it)},
                     label = "Contrasena",
                     leadingIcon = Icons.Rounded.Lock,
-                    errorMessage = if ("password" in uiState.email) "Campo incorrecto, checalo" else null,
+                    errorMessage = uiState.fieldErrors["password"],
                     helperText = "8 caracteres minimo",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -198,10 +205,10 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                     onValueChange = {viewModel.onPasswordConfirmationChange(it)},
                     label = "Confirmar contraseña",
                     leadingIcon = Icons.Rounded.Lock,
-                    errorMessage = if ("password" in uiState.email) "Campo incorrecto, checalo" else null,
+                    errorMessage = uiState.fieldErrors["password_confirmation"],
                     visualTransformation = PasswordVisualTransformation(),
                     trailingIcon = {
-                        if (false) {
+                        if (uiState.password == uiState.password_confirmation) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = "Coincide",
@@ -218,9 +225,7 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Button(
-                    onClick = {
-                        viewModel.register()
-                        onRegistered() },
+                    onClick = { viewModel.register() },
                     modifier.fillMaxWidth().height(54.dp),
                     colors = ButtonColors(
                         Color(0xFFD62828),
@@ -229,7 +234,7 @@ fun RegistroScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onRegister
                         Color(0xFFFDF6F6)
                     )
                 ) {
-                    Text(if (!uiState.isRegistered) "Crear Cuenta" else "Creando Cuenta...", fontSize = 18.sp, fontWeight = FontWeight.Bold )
+                    Text(if (uiState.isLoading) "Creando Cuenta..." else "Crear cuenta", fontSize = 18.sp, fontWeight = FontWeight.Bold )
                 }
                 Text(
                     textoAnotado,
@@ -339,7 +344,7 @@ fun CampoRegion(
     ) {
         CampoFormulario(
             value = regionSeleccionada,
-            onValueChange = {},
+            onValueChange = {onRegionChange(it)},
             label = label,
             leadingIcon = Icons.Rounded.LocationOn,
             errorMessage = errorMessage,
