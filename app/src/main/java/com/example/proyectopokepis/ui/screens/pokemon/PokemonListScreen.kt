@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,10 +26,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,17 +42,26 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +72,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PaintingStyle.Companion.Stroke
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -76,14 +91,16 @@ import com.example.proyectopokepis.ui.Components.PokemonSprite
 import com.example.proyectopokepis.ui.UiState
 import com.example.proyectopokepis.ui.ViewModel.PokemonFormViewModel
 import com.example.proyectopokepis.ui.ViewModel.PokemonListViewModel
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private fun etiquetaTipo(tipo: String): String = when (tipo.trim().lowercase()) {
+private fun etiquetaTipo(tipo: String): String = when (val clave = tipo.trim().lowercase()) {
     "grass", "planta" -> "Planta"
-    "poison", "veneno" -> "Veneno"
+    "poison", "veneno", "venom" -> "Veneno"
     "electric", "eléctrico", "electrico" -> "Eléctrico"
-    else -> tipo.trim()
+    else -> clave.replaceFirstChar { it.uppercase() }
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PokemonListScreen(
@@ -93,104 +110,155 @@ fun PokemonListScreen(
     onLiberar: ((Int) -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbar = remember(viewModel) { SnackbarHostState() }
+    val lista = rememberLazyListState()
+    val barra = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var filtro by rememberSaveable { mutableStateOf("Todos") }
+    var ultimoEquipo by remember(viewModel) { mutableStateOf<List<PokemonDto>?>(null) }
 
-    LaunchedEffect(viewModel) {
-        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    val actual = when (val s = state) {
+        is UiState.Success -> s.data
+        else -> null
     }
+    val error = state as? UiState.Error
+    val cargando = state == UiState.Loading
+    val equipo = actual ?: ultimoEquipo
+    val tipos = remember(equipo) {
+        equipo.orEmpty().flatMap { it.tipos }.map(::etiquetaTipo).filter { it.isNotBlank() }.distinct()
+    }
+    val filtroActivo = filtro.takeIf { it in tipos } ?: "Todos"
+    val visibles = remember(equipo, filtroActivo) {
+        if (filtroActivo == "Todos") equipo.orEmpty()
+        else equipo.orEmpty().filter { p -> p.tipos.any { etiquetaTipo(it) == filtroActivo } }
+    }
+    val fabExpandido by remember(lista, barra) {
+        derivedStateOf {
+            lista.firstVisibleItemIndex == 0 && lista.firstVisibleItemScrollOffset == 0 &&
+                    barra.state.collapsedFraction < 0.01f
+        }
+    }
+    LaunchedEffect(viewModel, actual) {
+        if (actual != null) {
+            ultimoEquipo = actual
+            if (filtro != "Todos" && filtro !in tipos) filtro = "Todos"
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { snackbar.showSnackbar(it) }
+    }
+    val refrescar: () -> Unit = { if (!cargando) viewModel.load() }
 
+    // PokeTrainerNavigation dibuja la barra inferior.
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Mi equipo") }) },
+        modifier = Modifier.nestedScroll(barra.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Mi equipo")
+                        equipo?.size?.let { n ->
+                            Text(if (n == 1) "1 Pokémon capturado" else "$n Pokémon capturados",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = refrescar, enabled = !cargando) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Actualizar equipo")
+                    }
+                },
+                scrollBehavior = barra,
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddClick,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                expanded = fabExpandido,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                icon = { Icon(Icons.Filled.Add, if (fabExpandido) null else "Capturar") },
                 text = { Text("Capturar") },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentAlignment = Alignment.Center,
+        PullToRefreshBox(
+            isRefreshing = cargando && ultimoEquipo != null,
+            onRefresh = refrescar,
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
         ) {
-            when (val s = state) {
-                UiState.Loading -> LoadingView()
-                is UiState.Error -> ErrorView(s.message, onRetry = viewModel::load)
-                is UiState.Success -> ListaConFiltros(
-                    equipo = s.data,
-                    filtro = filtro,
-                    onFiltroClick = { filtro = it },
-                    onPokemonClick = onPokemonClick,
-                    onLiberar = onLiberar,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ListaConFiltros(
-    equipo: List<PokemonDto>,
-    filtro: String,
-    onFiltroClick: (String) -> Unit,
-    onPokemonClick: (Int) -> Unit,
-    onLiberar: ((Int) -> Unit)?,
-) {
-    val tiposCapturados = equipo.flatMap { it.tipos }.map(::etiquetaTipo).distinct()
-    val filtros = listOf("Todos") + tiposCapturados
-    val filtroActivo = if (filtro in filtros) filtro else "Todos"
-
-    LaunchedEffect(filtro, filtroActivo) {
-        if (filtro != filtroActivo) onFiltroClick(filtroActivo)
-    }
-
-    val visibles = if (filtroActivo == "Todos") equipo else equipo.filter { pokemon ->
-        pokemon.tipos.any { tipo -> etiquetaTipo(tipo) == filtroActivo }
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val total = equipo.size
-        Text(if (total == 1) "1 Pokémon capturado" else "$total Pokémon capturados")
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (tipo in filtros) {
-                FilterChip(
-                    selected = filtroActivo == tipo,
-                    onClick = { onFiltroClick(tipo) },
-                    label = { Text(tipo) },
-                    leadingIcon = if (filtroActivo == tipo) { { Text("✓") } } else null,
-                )
-            }
-        }
-
-        if (visibles.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyView("Aún no has capturado ningún Pokémon")
-            }
-        } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                state = lista,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(visibles, key = { it.id }) { pokemon ->
-                    val verDetalle = { onPokemonClick(pokemon.id) }
-                    if (onLiberar == null) {
-                        PokemonCard(pokemon, onClick = verDetalle)
-                    } else {
-                        FilaDeslizable(pokemon, verDetalle, onLiberar = { onLiberar(pokemon.id) })
+                when {
+                    error != null -> item(key = "error") {
+                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                            ErrorView(error.message, onRetry = refrescar)
+                        }
+                    }
+                    equipo == null -> item(key = "cargando") {
+                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { LoadingView() }
+                    }
+                    else -> {
+                        item(key = "filtros") {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (tipo in listOf("Todos") + tipos) {
+                                    FilterChip(
+                                        selected = filtroActivo == tipo,
+                                        onClick = { filtro = tipo },
+                                        label = { Text(tipo) },
+                                    )
+                                }
+                            }
+                        }
+                        if (visibles.isEmpty()) {
+                            item(key = "vacio") {
+                                Box(Modifier.fillMaxWidth().fillParentMaxHeight(0.65f),
+                                    contentAlignment = Alignment.Center) {
+                                    EmptyView("Aún no has capturado ningún Pokémon")
+                                }
+                            }
+                        }
+                        items(visibles, key = { it.id }) { pokemon ->
+                            FilaDeslizable(
+                                pokemon = pokemon,
+                                onClick = { onPokemonClick(pokemon.id) },
+                                onLiberar = {
+                                    if (onLiberar != null) onLiberar(pokemon.id)
+                                    else viewModel.release(pokemon)
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun coloresTipo(tipo: String): Pair<Color, Color>? = when (tipo.lowercase()) {
+    "normal" -> Color(0xFFA8A77A) to Color(0xFF1A1A1A)
+    "fire" -> Color(0xFFEE8130) to Color.White
+    "water" -> Color(0xFF6390F0) to Color.White
+    "electric", "eléctrico" -> Color(0xFFFFD32F) to Color(0xFF322800)
+    "grass", "planta" -> Color(0xFF48802B) to Color.White
+    "ice" -> Color(0xFF96D9D6) to Color(0xFF1A1A1A)
+    "fighting" -> Color(0xFFC22E28) to Color.White
+    "poison", "venom", "veneno" -> Color(0xFF963F99) to Color.White
+    "ground" -> Color(0xFFE2BF65) to Color(0xFF1A1A1A)
+    "flying" -> Color(0xFFA98FF3) to Color(0xFF1A1A1A)
+    "psychic" -> Color(0xFFF95587) to Color.White
+    "bug" -> Color(0xFFA6B91A) to Color(0xFF1A1A1A)
+    "rock" -> Color(0xFFB6A136) to Color(0xFF1A1A1A)
+    "ghost" -> Color(0xFF735797) to Color.White
+    "dragon" -> Color(0xFF6F35FC) to Color.White
+    "dark" -> Color(0xFF705746) to Color.White
+    "steel" -> Color(0xFFB7B7CE) to Color(0xFF1A1A1A)
+    "fairy" -> Color(0xFFD685AD) to Color(0xFF1A1A1A)
+    else -> null
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -213,28 +281,14 @@ fun PokemonCard(pokemon: PokemonDto, onClick: () -> Unit, modifier: Modifier = M
             Box(
                 Modifier.size(76.dp).background(fondoIcono, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
-            ) { if (pokemon.sprite_url.isNullOrBlank()) Pokebola(desconocido = tipos.none {
-                it.lowercase() in listOf(
-                    "normal",
-                    "fire",
-                    "water",
-                    "electric",
-                    "grass",
-                    "ice",
-                    "fighting",
-                    "poison",
-                    "ground",
-                    "flying",
-                    "psychic",
-                    "bug",
-                    "rock",
-                    "ghost",
-                    "dragon",
-                    "dark",
-                    "steel",
-                    "fairy"
-                )
-            } ) else PokemonSprite(pokemon.sprite_url, contentDescription = null, size = 100.dp) }
+            ) {
+                val url = pokemon.sprite_url
+                if (url.isNullOrBlank()) {
+                    Pokebola(desconocido = tipos.none { coloresTipo(it) != null })
+                } else {
+                    PokemonSprite(url, contentDescription = pokemon.nombre, size = 72.dp)
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,28 +299,7 @@ fun PokemonCard(pokemon: PokemonDto, onClick: () -> Unit, modifier: Modifier = M
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (tipo in tipos) {
-                        val typeKey = tipo.lowercase()
-                        val (fondo, tinta) = when (typeKey) {
-                            "normal" -> Color(0xFFA8A77A) to Color(0xFF1A1A1A)
-                            "fire" -> Color(0xFFEE8130) to Color.White
-                            "water" -> Color(0xFF6390F0) to Color.White
-                            "electric" -> Color(0xFFFFD32F) to Color(0xFF322800)
-                            "grass" -> Color(0xFF48802B) to Color.White
-                            "ice" -> Color(0xFF96D9D6) to Color(0xFF1A1A1A)
-                            "fighting" -> Color(0xFFC22E28) to Color.White
-                            "poison", "venom" -> Color(0xFF963F99) to Color.White
-                            "ground" -> Color(0xFFE2BF65) to Color(0xFF1A1A1A)
-                            "flying" -> Color(0xFFA98FF3) to Color(0xFF1A1A1A)
-                            "psychic" -> Color(0xFFF95587) to Color.White
-                            "bug" -> Color(0xFFA6B91A) to Color(0xFF1A1A1A)
-                            "rock" -> Color(0xFFB6A136) to Color(0xFF1A1A1A)
-                            "ghost" -> Color(0xFF735797) to Color.White
-                            "dragon" -> Color(0xFF6F35FC) to Color.White
-                            "dark" -> Color(0xFF705746) to Color.White
-                            "steel" -> Color(0xFFB7B7CE) to Color(0xFF1A1A1A)
-                            "fairy" -> Color(0xFFD685AD) to Color(0xFF1A1A1A)
-                            else -> Color(0xFF686868) to Color.White
-                        }
+                        val (fondo, tinta) = coloresTipo(tipo) ?: (Color(0xFF686868) to Color.White)
 
                         Etiqueta(
                             texto = tipo,
@@ -345,39 +378,57 @@ private fun Pokebola(desconocido: Boolean) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilaDeslizable(pokemon: PokemonDto, onClick: () -> Unit, onLiberar: () -> Unit) {
-    val anchoAccion = 84.dp
-    val anchoPx = with(LocalDensity.current) { anchoAccion.toPx() }
-    // 0 = cerrada, 1 = botón completamente visible.
-    var apertura by rememberSaveable { mutableStateOf(0f) }
-    val forma = RoundedCornerShape(16.dp)
-    Box(Modifier.fillMaxWidth()) {
-        if (apertura > 0f) {
-            Box(Modifier.matchParentSize().clip(forma), contentAlignment = Alignment.CenterEnd) {
+    val deslizar = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    var confirmar by rememberSaveable(pokemon.id) { mutableStateOf(false) }
+
+    LaunchedEffect(deslizar.currentValue) {
+        if (deslizar.currentValue == SwipeToDismissBoxValue.EndToStart) confirmar = true
+    }
+    fun cerrarDialogo() {
+        confirmar = false
+        scope.launch { deslizar.reset() }
+    }
+
+    SwipeToDismissBox(
+        state = deslizar,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            if (deslizar.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
                 Box(
-                    Modifier.width(anchoAccion).fillMaxHeight().background(Color(0xFFB3261E))
-                        .clickable(enabled = apertura == 1f, role = Role.Button, onClick = onLiberar),
-                    contentAlignment = Alignment.Center
-                ) { Text("Liberar", color = Color.White, fontWeight = FontWeight.Bold) }
-            }
-        }
-        val gesto = rememberDraggableState { delta ->
-            apertura = (apertura - delta / anchoPx).coerceIn(0f, 1f)
-        }
-        PokemonCard(
-            pokemon,
-            onClick = { if (apertura > 0f) apertura = 0f else onClick() },
-            modifier = Modifier.absoluteOffset { IntOffset((-apertura * anchoPx).roundToInt(), 0) }
-                .draggable(state = gesto, orientation = Orientation.Horizontal, onDragStopped = {
-                    apertura = if (apertura >= 0.5f) 1f else 0f
-                })
-                .semantics {
-                    customActions = listOf(CustomAccessibilityAction("Liberar a ${pokemon.nombre}") {
-                        onLiberar()
-                        true
-                    })
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error, RoundedCornerShape(16.dp))
+                        .padding(end = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onError)
                 }
+            }
+        },
+    ) {
+        PokemonCard(pokemon, onClick, Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction("Liberar a ${pokemon.nombre}") {
+                confirmar = true
+                true
+            })
+        })
+    }
+    if (confirmar) {
+        AlertDialog(
+            onDismissRequest = ::cerrarDialogo,
+            title = { Text("¿Liberar a ${pokemon.nombre}?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    cerrarDialogo()
+                    onLiberar()
+                }) { Text("Liberar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = ::cerrarDialogo) { Text("Cancelar") }
+            },
         )
     }
 }
