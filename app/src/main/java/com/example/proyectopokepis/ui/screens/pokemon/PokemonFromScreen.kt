@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import com.example.proyectopokepis.data.remote.dto.PokemonDto
+import com.example.proyectopokepis.ui.Components.PokemonSprite
 import com.example.proyectopokepis.ui.Model.PokemonFormUiState
 import com.example.proyectopokepis.ui.ViewModel.PokemonFormViewModel
 import com.google.gson.JsonParseException
@@ -71,19 +72,20 @@ private val coloresFormulario = lightColorScheme(
 fun PokemonFormScreen(
     viewModel: PokemonFormViewModel,
     onBack: () -> Unit,
-    pokemonId: PokemonDto? = null,
+    pokemonId: Int? = viewModel.pokemonIdInicial,
     onSaved: (Int) -> Unit,
 ) {
-    val estado by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val estadoVm by viewModel.uiState.collectAsStateWithLifecycle()
+    val estado = if (estadoVm.pokemonId == pokemonId) estadoVm
+    else PokemonFormUiState(pokemonId = pokemonId, isLoading = true)
+    val snackbar = remember(viewModel, pokemonId) { SnackbarHostState() }
     val alGuardar by rememberUpdatedState(onSaved)
 
-    // El ViewModel original inicia nivel con "". El valor real debe coincidir con el slider.
-    LaunchedEffect(viewModel) {
-        if (viewModel.uiState.value.nivel.isBlank()) viewModel.onNivelChange("1")
+    LaunchedEffect(viewModel, pokemonId) {
+        viewModel.abrirFormulario(pokemonId)
     }
 
-    LaunchedEffect(viewModel, estado.savedPokemonId, estado.snackbarMessage) {
+    LaunchedEffect(viewModel, pokemonId, estado.savedPokemonId, estado.snackbarMessage) {
         val id = estado.savedPokemonId ?: return@LaunchedEffect
         val mensaje = estado.snackbarMessage ?: return@LaunchedEffect
         snackbar.showSnackbar(message = mensaje, duration = SnackbarDuration.Short)
@@ -93,13 +95,13 @@ fun PokemonFormScreen(
 
     FormularioPokemon(
         estado = estado,
-        pokemonInicial = pokemonId,
         snackbar = snackbar,
         onBack = onBack,
         onNombre = viewModel::onNombreChange,
         onTipo = viewModel::onTipoChange,
         onNivel = viewModel::onNivelChange,
         onGuardar = viewModel::guardar,
+        onReintentar = viewModel::cargarPokemon,
     )
 }
 
@@ -107,15 +109,15 @@ fun PokemonFormScreen(
 @Composable
 private fun FormularioPokemon(
     estado: PokemonFormUiState,
-    pokemonInicial: PokemonDto?,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onNombre: (String) -> Unit,
     onTipo: (String) -> Unit,
     onNivel: (String) -> Unit,
     onGuardar: () -> Unit,
+    onReintentar: () -> Unit,
 ) {
-    val editando = pokemonInicial != null
+    val editando = estado.pokemonId != null
     val habilitado = !estado.isLoading && estado.savedPokemonId == null
     val nivel = estado.nivel.toIntOrNull()?.coerceIn(1, 100) ?: 1
     val foco = LocalFocusManager.current
@@ -138,11 +140,27 @@ private fun FormularioPokemon(
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
+            if (editando && estado.pokemonCargado == null) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    if (estado.isLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(estado.errorMessage ?: "No se pudo cargar el Pokémon.")
+                            TextButton(onClick = onReintentar) { Text("Reintentar") }
+                        }
+                    }
+                }
+                return@Scaffold
+            }
             Column(
                 Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
                     .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
-                VistaPreviaCaptura(estado.nombre, nivel, pokemonInicial)
+                val urlInicial = estado.pokemonCargado
+                    ?.takeIf { it.nombre.trim().equals(estado.nombre.trim(), ignoreCase = true) }
+                    ?.sprite_url
+                VistaPreviaCaptura(estado.nombre, nivel, urlInicial)
                 Spacer(Modifier.height(12.dp))
                 val errorNombre = estado.fieldErrors["nombre"]
                 OutlinedTextField(
@@ -276,7 +294,7 @@ private fun MensajeDeError(texto: String) {
 }
 
 @Composable
-private fun VistaPreviaCaptura(nombre: String, nivel: Int, inicial: PokemonDto?) {
+private fun VistaPreviaCaptura(nombre: String, nivel: Int, urlInicial: String?) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -287,7 +305,6 @@ private fun VistaPreviaCaptura(nombre: String, nivel: Int, inicial: PokemonDto?)
                 Modifier.size(64.dp).clip(CircleShape).background(Color(0xFFF5D6C4)),
                 contentAlignment = Alignment.Center,
             ) {
-                val urlInicial = inicial?.takeIf { it.nombre.trim().equals(nombre.trim(), ignoreCase = true) }?.sprite_url
                 SpriteFormulario(nombre, urlInicial)
             }
             Spacer(Modifier.width(14.dp))
@@ -375,7 +392,7 @@ private fun PokebolaFormulario(modifier: Modifier, monocroma: Boolean = false) {
 private fun PreviewPokemonFormScreen() {
     FormularioPokemon(
         estado = PokemonFormUiState(nombre = "Charmander", tipo = "fire", nivel = "5"),
-        pokemonInicial = null, snackbar = remember { SnackbarHostState() },
-        onBack = {}, onNombre = {}, onTipo = {}, onNivel = {}, onGuardar = {},
+        snackbar = remember { SnackbarHostState() },
+        onBack = {}, onNombre = {}, onTipo = {}, onNivel = {}, onGuardar = {}, onReintentar = {},
     )
 }

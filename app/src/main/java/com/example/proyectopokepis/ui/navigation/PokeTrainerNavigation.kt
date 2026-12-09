@@ -19,6 +19,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.example.proyectopokepis.data.remote.dto.PokemonDto
 import com.example.proyectopokepis.di.AppContainer
 import com.example.proyectopokepis.ui.ViewModel.DetalleTrainerViewModel
 import com.example.proyectopokepis.ui.ViewModel.LoginViewModel
@@ -119,12 +120,16 @@ fun PokeTrainerNavigation(container: AppContainer) {
                         onEdit = { navigator.navigate(EditPokemon(key.id)) },
                         onTrainerClick = { trainerId -> navigator.navigate(TrainerDetail(trainerId)) },
                     )
-                }/*
-                entry<EditPokemon> { key ->
-                    PokemonFormScreen(pokemonId = key.id, onBack = { navigator.goBack() }, onSaved = { navigator.goBack() })
                 }
-                */
-
+                entry<EditPokemon> { key ->
+                    val pokeForm: PokemonFormViewModel = viewModel(
+                        factory = PokemonFormViewModel.factory(
+                            repository = container.pokemonRepository,
+                            pokemonInicial = key.id
+                        )
+                    )
+                    PokemonFormScreen(pokemonId = key.id, onBack = { navigator.goBack() }, onSaved = { navigator.goBack() }, viewModel = pokeForm)
+                }
                 entry<Trainers> {
                     val trainersVM: TrainersListViewModel = viewModel {
                         TrainersListViewModel(

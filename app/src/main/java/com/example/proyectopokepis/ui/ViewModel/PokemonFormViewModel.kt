@@ -14,6 +14,8 @@ import com.example.proyectopokepis.data.repository.AuthRepository
 import com.example.proyectopokepis.data.repository.PokemonRepository
 import com.example.proyectopokepis.data.safeApiCall
 import com.example.proyectopokepis.ui.Model.PokemonFormUiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,16 +29,59 @@ import retrofit2.Response
 
 data class PokemonFormBody(val nombre: String, val tipo: String, val nivel: Int)
 
-// Usa esta interfaz con tu instancia autenticada de Retrofit.
-// Las rutas son relativas a la baseUrl de la API.
-
 class PokemonFormViewModel(
-    pokemonInicial: PokemonDto? = null,
+    pokemonInicial: Int? = null,
     private val pokemonAuthRepository: PokemonRepository
 ) : ViewModel() {
-    private val idEnEdicion = pokemonInicial?.id
-    private val _uiState = MutableStateFlow(PokemonFormUiState())
+    val pokemonIdInicial: Int? = pokemonInicial
+    private var operacion: Job? = null
+    private val _uiState = MutableStateFlow(PokemonFormUiState(pokemonId = pokemonInicial))
     val uiState: StateFlow<PokemonFormUiState> = _uiState.asStateFlow()
+
+    init {
+        cargarPokemon()
+    }
+
+    // Si la navegación reutiliza el ViewModel, cada ID recibe su propio formulario.
+    fun abrirFormulario(pokemonId: Int?) {
+        if (pokemonId == _uiState.value.pokemonId) return
+        operacion?.cancel()
+        _uiState.value = PokemonFormUiState(pokemonId = pokemonId)
+        cargarPokemon()
+    }
+
+    fun cargarPokemon() {
+        val estado = _uiState.value
+        val id = estado.pokemonId ?: return
+        if (estado.isLoading || estado.pokemonCargado != null) return
+
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        operacion = viewModelScope.launch {
+            val resultado = pokemonAuthRepository.getPokemon(id)
+            ensureActive()
+            when (resultado) {
+                is ApiResult.Success -> {
+                    val pokemon = resultado.data
+                    _uiState.update {
+                        it.copy(
+                            pokemonCargado = pokemon,
+                            nombre = pokemon.nombre,
+                            tipo = pokemon.tipo,
+                            nivel = pokemon.nivel.toString(),
+                            isLoading = false,
+                        )
+                    }
+                }
+                is ApiResult.Error -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = if (resultado.code == 404) "Este Pokémon ya no existe"
+                        else resultado.message.ifBlank { "No se pudo cargar el Pokémon." },
+                    )
+                }
+            }
+        }
+    }
 
     fun onNombreChange(valor: String) = cambiarCampo("nombre") { it.copy(nombre = valor) }
     fun onTipoChange(valor: String) = cambiarCampo("tipo") { it.copy(tipo = valor) }
@@ -47,13 +92,16 @@ class PokemonFormViewModel(
         cambiar: (PokemonFormUiState) -> PokemonFormUiState,
     ) {
         _uiState.update { estado ->
-            if (estado.isLoading || estado.savedPokemonId != null) estado
+            if (estado.isLoading || estado.savedPokemonId != null ||
+                (estado.pokemonId != null && estado.pokemonCargado == null)) estado
             else cambiar(estado).copy(fieldErrors = estado.fieldErrors - campo, errorMessage = null)
         }
     }
     fun guardar() {
         val estado = _uiState.value
+        val idEnEdicion = estado.pokemonId
         if (estado.isLoading || estado.savedPokemonId != null) return
+        if (idEnEdicion != null && estado.pokemonCargado == null) return
 
         val nombre = estado.nombre.trim()
         val tipo = estado.tipo.trim()
@@ -72,7 +120,7 @@ class PokemonFormViewModel(
             it.copy(isLoading = true, fieldErrors = emptyMap(), errorMessage = null)
         }
 
-        viewModelScope.launch {
+        operacion = viewModelScope.launch {
             val resultado = if (idEnEdicion == null) {
                 val datos = StorePokemonRequest(nombre, tipo, nivel)
                 pokemonAuthRepository.create(datos)
@@ -81,6 +129,7 @@ class PokemonFormViewModel(
                 pokemonAuthRepository.update(idEnEdicion, datos)
             }
 
+            ensureActive()
             when (resultado) {
                 is ApiResult.Success -> procesarGuardado(resultado.data, tipo)
                 is ApiResult.Error -> mostrarError(resultado)
@@ -107,7 +156,7 @@ class PokemonFormViewModel(
 
     private fun procesarGuardado(pokemon: PokemonDto, tipoEnviado: String) {
         val mensaje = when {
-            idEnEdicion != null -> "Cambios guardados."
+            _uiState.value.pokemonId != null -> "Cambios guardados."
             pokemon.tipo != tipoEnviado ->
                 "¡Capturaste a ${pokemon.nombre}!\nTipo actualizado desde PokéAPI"
             else -> "¡Capturaste a ${pokemon.nombre}!"
@@ -131,7 +180,7 @@ class PokemonFormViewModel(
     companion object {
         fun factory(
             repository: PokemonRepository,
-            pokemonInicial: PokemonDto? = null
+            pokemonInicial: Int? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 PokemonFormViewModel(
